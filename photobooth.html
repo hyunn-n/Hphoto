@@ -1,0 +1,1078 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Hyunny Photo Booth</title>
+<link href="https://fonts.googleapis.com/css2?family=Gowun+Batang:wght@400;700&family=Nanum+Myeongjo:wght@400;700;800&family=Noto+Sans+KR:wght@300;400;500&display=swap" rel="stylesheet">
+<style>
+  :root {
+    --bg: #f5f0eb;
+    --surface: #fffdf9;
+    --accent: #c8a882;
+    --accent2: #e8d5b7;
+    --text: #2a1f14;
+    --text-muted: #8a7560;
+    --border: #d4c4b0;
+    --frame-bg: #1a1209;
+    --frame-inner: #0d0905;
+    --strip-w: 320px;
+    --photo-h: 200px;
+  }
+
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+
+  body {
+    background: var(--bg);
+    color: var(--text);
+    font-family: 'Noto Sans KR', sans-serif;
+    min-height: 100vh;
+    overflow-x: hidden;
+  }
+
+  /* grain overlay */
+  body::before {
+    content: '';
+    position: fixed;
+    inset: 0;
+    background-image: url("data:image/svg+xml,%3Csvg viewBox='0 0 256 256' xmlns='http://www.w3.org/2000/svg'%3E%3Cfilter id='noise'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.9' numOctaves='4' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23noise)' opacity='0.04'/%3E%3C/svg%3E");
+    pointer-events: none;
+    z-index: 9999;
+    opacity: 0.6;
+  }
+
+  .page-wrap {
+    max-width: 1100px;
+    margin: 0 auto;
+    padding: 40px 24px 80px;
+  }
+
+  /* HEADER */
+  header {
+    text-align: center;
+    margin-bottom: 48px;
+    animation: fadeDown 0.7s ease both;
+  }
+  .logo-mark {
+    font-family: 'Gowun Batang', serif;
+    font-size: 11px;
+    letter-spacing: 0.4em;
+    text-transform: uppercase;
+    color: var(--accent);
+    margin-bottom: 8px;
+  }
+  header h1 {
+    font-family: 'Nanum Myeongjo', serif;
+    font-size: clamp(2rem, 5vw, 3.2rem);
+    font-weight: 800;
+    letter-spacing: -0.02em;
+    color: var(--text);
+    line-height: 1.1;
+  }
+  header h1 span {
+    color: var(--accent);
+  }
+  .tagline {
+    font-size: 13px;
+    color: var(--text-muted);
+    margin-top: 10px;
+    letter-spacing: 0.05em;
+  }
+
+  /* MAIN LAYOUT */
+  .main-grid {
+    display: grid;
+    grid-template-columns: 1fr 380px;
+    gap: 40px;
+    align-items: start;
+  }
+
+  @media (max-width: 820px) {
+    .main-grid { grid-template-columns: 1fr; }
+  }
+
+  /* CAMERA PANEL */
+  .camera-panel {
+    animation: fadeUp 0.7s 0.1s ease both;
+  }
+
+  .section-label {
+    font-size: 10px;
+    letter-spacing: 0.35em;
+    text-transform: uppercase;
+    color: var(--accent);
+    margin-bottom: 14px;
+    font-weight: 500;
+  }
+
+  .camera-wrap {
+    position: relative;
+    background: #111;
+    border-radius: 16px;
+    overflow: hidden;
+    aspect-ratio: 4/3;
+    border: 1px solid var(--border);
+  }
+
+  #video {
+    width: 100%;
+    height: 100%;
+    object-fit: cover;
+    display: block;
+  }
+
+  /* theme overlay on live feed */
+  .camera-overlay {
+    position: absolute;
+    inset: 0;
+    pointer-events: none;
+    transition: all 0.4s;
+  }
+
+  /* countdown */
+  #countdown-display {
+    position: absolute;
+    inset: 0;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    font-family: 'Nanum Myeongjo', serif;
+    font-size: 120px;
+    font-weight: 800;
+    color: white;
+    text-shadow: 0 0 40px rgba(0,0,0,0.8);
+    opacity: 0;
+    pointer-events: none;
+    transition: opacity 0.15s;
+    z-index: 10;
+  }
+
+  .flash {
+    position: absolute;
+    inset: 0;
+    background: white;
+    opacity: 0;
+    pointer-events: none;
+    z-index: 20;
+    transition: opacity 0.08s;
+  }
+
+  /* shot counter */
+  .shot-counter {
+    position: absolute;
+    top: 14px;
+    right: 14px;
+    background: rgba(0,0,0,0.55);
+    backdrop-filter: blur(8px);
+    border-radius: 20px;
+    padding: 6px 14px;
+    font-size: 12px;
+    color: white;
+    letter-spacing: 0.1em;
+    z-index: 5;
+  }
+
+  /* CONTROLS */
+  .controls {
+    margin-top: 20px;
+    display: flex;
+    gap: 12px;
+    align-items: center;
+  }
+
+  .btn {
+    font-family: 'Noto Sans KR', sans-serif;
+    font-size: 13px;
+    font-weight: 500;
+    padding: 12px 24px;
+    border-radius: 100px;
+    border: 1px solid var(--border);
+    cursor: pointer;
+    transition: all 0.2s;
+    letter-spacing: 0.03em;
+    white-space: nowrap;
+  }
+
+  .btn-primary {
+    background: var(--text);
+    color: var(--bg);
+    border-color: var(--text);
+    flex: 1;
+  }
+  .btn-primary:hover { background: #3d2d1a; transform: translateY(-1px); }
+  .btn-primary:active { transform: translateY(0); }
+  .btn-primary:disabled { opacity: 0.4; cursor: not-allowed; transform: none; }
+
+  .btn-outline {
+    background: transparent;
+    color: var(--text-muted);
+  }
+  .btn-outline:hover { background: var(--accent2); color: var(--text); border-color: var(--accent); }
+
+  /* THEME PICKER */
+  .theme-section {
+    margin-top: 28px;
+  }
+
+  .theme-grid {
+    display: grid;
+    grid-template-columns: repeat(4, 1fr);
+    gap: 10px;
+  }
+
+  .theme-card {
+    cursor: pointer;
+    border-radius: 12px;
+    overflow: hidden;
+    border: 2px solid transparent;
+    transition: all 0.2s;
+    position: relative;
+  }
+  .theme-card:hover { transform: translateY(-2px); }
+  .theme-card.active {
+    border-color: var(--accent);
+    box-shadow: 0 0 0 3px var(--accent2);
+  }
+
+  .theme-preview {
+    width: 100%;
+    aspect-ratio: 1;
+    display: flex;
+    flex-direction: column;
+    gap: 3px;
+    padding: 6px;
+  }
+
+  .theme-swatch {
+    flex: 1;
+    border-radius: 4px;
+  }
+
+  .theme-name {
+    font-size: 10px;
+    text-align: center;
+    padding: 6px 4px;
+    color: var(--text-muted);
+    background: var(--surface);
+    font-weight: 500;
+    letter-spacing: 0.05em;
+  }
+
+  .theme-card.active .theme-name {
+    color: var(--accent);
+  }
+
+  /* STICKER ROW */
+  .sticker-section {
+    margin-top: 28px;
+  }
+
+  .sticker-row {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 8px;
+  }
+
+  .sticker-btn {
+    font-size: 22px;
+    padding: 8px 10px;
+    border-radius: 10px;
+    border: 1px solid var(--border);
+    background: var(--surface);
+    cursor: pointer;
+    transition: all 0.15s;
+    line-height: 1;
+  }
+  .sticker-btn:hover { transform: scale(1.15); background: var(--accent2); border-color: var(--accent); }
+  .sticker-btn.active { background: var(--accent2); border-color: var(--accent); box-shadow: 0 0 0 2px var(--accent); }
+
+  /* RIGHT PANEL — STRIP */
+  .strip-panel {
+    animation: fadeUp 0.7s 0.2s ease both;
+    position: sticky;
+    top: 30px;
+  }
+
+  .strip-container {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+  }
+
+  /* The actual strip */
+  #photo-strip {
+    width: var(--strip-w);
+    background: var(--frame-bg);
+    border-radius: 4px;
+    padding: 12px 12px 20px;
+    box-shadow: 0 20px 60px rgba(0,0,0,0.35), 0 4px 16px rgba(0,0,0,0.2);
+    position: relative;
+  }
+
+  .strip-header {
+    text-align: center;
+    padding: 8px 0 12px;
+    font-family: 'Gowun Batang', serif;
+    font-size: 10px;
+    letter-spacing: 0.5em;
+    color: rgba(255,255,255,0.3);
+    text-transform: uppercase;
+  }
+
+  .strip-slot {
+    width: 100%;
+    aspect-ratio: 4/3;
+    background: var(--frame-inner);
+    border-radius: 2px;
+    margin-bottom: 6px;
+    overflow: hidden;
+    position: relative;
+  }
+
+  .strip-slot img {
+    width: 100%;
+    height: 100%;
+    object-fit: cover;
+    display: block;
+  }
+
+  .strip-slot .placeholder {
+    width: 100%;
+    height: 100%;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    color: rgba(255,255,255,0.08);
+    font-size: 24px;
+    font-family: 'Gowun Batang', serif;
+  }
+
+  .strip-footer {
+    text-align: center;
+    padding: 12px 0 4px;
+    display: flex;
+    flex-direction: column;
+    gap: 4px;
+    align-items: center;
+  }
+
+  #strip-date {
+    font-size: 9px;
+    letter-spacing: 0.3em;
+    color: rgba(255,255,255,0.25);
+    font-family: 'Gowun Batang', serif;
+  }
+
+  #strip-label-text {
+    font-size: 9px;
+    letter-spacing: 0.25em;
+    color: rgba(255,255,255,0.18);
+    font-family: 'Gowun Batang', serif;
+  }
+
+  /* heart deco */
+  .strip-deco {
+    font-size: 10px;
+    color: rgba(255,255,255,0.15);
+    letter-spacing: 0.4em;
+  }
+
+  /* Strip customization */
+  .strip-customize {
+    margin-top: 20px;
+    width: 100%;
+  }
+
+  .label-input-wrap {
+    display: flex;
+    gap: 8px;
+    margin-bottom: 10px;
+  }
+
+  .label-input {
+    flex: 1;
+    padding: 10px 14px;
+    border-radius: 100px;
+    border: 1px solid var(--border);
+    background: var(--surface);
+    font-family: 'Noto Sans KR', sans-serif;
+    font-size: 12px;
+    color: var(--text);
+    outline: none;
+    transition: border-color 0.2s;
+  }
+  .label-input:focus { border-color: var(--accent); }
+
+  .color-row {
+    display: flex;
+    gap: 8px;
+    align-items: center;
+    margin-bottom: 14px;
+  }
+
+  .color-label {
+    font-size: 11px;
+    color: var(--text-muted);
+    white-space: nowrap;
+  }
+
+  .color-dot {
+    width: 24px;
+    height: 24px;
+    border-radius: 50%;
+    cursor: pointer;
+    border: 2px solid transparent;
+    transition: all 0.15s;
+    flex-shrink: 0;
+  }
+  .color-dot:hover { transform: scale(1.15); }
+  .color-dot.active { border-color: var(--text); box-shadow: 0 0 0 2px var(--bg), 0 0 0 4px var(--text); }
+
+  /* Download / Reset */
+  .action-row {
+    display: flex;
+    gap: 10px;
+    margin-top: 4px;
+  }
+
+  .btn-download {
+    background: var(--accent);
+    color: white;
+    border-color: var(--accent);
+    flex: 1;
+    font-weight: 600;
+  }
+  .btn-download:hover { background: #b8956e; transform: translateY(-1px); }
+  .btn-download:disabled { opacity: 0.4; cursor: not-allowed; transform: none; }
+
+  /* photo slot stickers canvas overlay */
+  .slot-sticker {
+    position: absolute;
+    font-size: 24px;
+    cursor: move;
+    user-select: none;
+    filter: drop-shadow(0 1px 3px rgba(0,0,0,0.4));
+    z-index: 5;
+  }
+
+  /* THEME FILTER CLASSES — applied to .camera-overlay AND to captured images via canvas */
+  /* These are visual-only CSS for live preview; actual capture uses canvas filters */
+
+  /* animations */
+  @keyframes fadeDown {
+    from { opacity: 0; transform: translateY(-20px); }
+    to   { opacity: 1; transform: translateY(0); }
+  }
+  @keyframes fadeUp {
+    from { opacity: 0; transform: translateY(20px); }
+    to   { opacity: 1; transform: translateY(0); }
+  }
+  @keyframes pulse {
+    0%, 100% { transform: scale(1); }
+    50%       { transform: scale(1.04); }
+  }
+
+  .recording-pulse {
+    animation: pulse 1s ease-in-out infinite;
+  }
+
+  /* progress dots */
+  .progress-dots {
+    display: flex;
+    gap: 6px;
+    justify-content: center;
+    margin-top: 14px;
+  }
+  .dot {
+    width: 8px; height: 8px;
+    border-radius: 50%;
+    background: var(--border);
+    transition: all 0.3s;
+  }
+  .dot.filled { background: var(--accent); transform: scale(1.2); }
+  .dot.current { background: var(--text); animation: pulse 0.8s ease infinite; }
+</style>
+</head>
+<body>
+
+<div class="page-wrap">
+  <header>
+    <div class="logo-mark">✦ photo booth ✦</div>
+    <h1>네컷 <span>스튜디오</span></h1>
+    <p class="tagline">테마를 고르고 · 셔터를 누르고 · 추억을 저장하세요</p>
+  </header>
+
+  <div class="main-grid">
+    <!-- LEFT: CAMERA -->
+    <div class="camera-panel">
+      <div class="section-label">카메라</div>
+
+      <div class="camera-wrap" id="camera-wrap">
+        <video id="video" autoplay playsinline muted></video>
+        <canvas id="overlay-canvas" style="position:absolute;inset:0;width:100%;height:100%;pointer-events:none;"></canvas>
+        <div class="camera-overlay" id="camera-overlay"></div>
+        <div class="flash" id="flash"></div>
+        <div id="countdown-display"></div>
+        <div class="shot-counter" id="shot-counter">0 / 4</div>
+      </div>
+
+      <div class="progress-dots" id="progress-dots">
+        <div class="dot current" id="dot-0"></div>
+        <div class="dot" id="dot-1"></div>
+        <div class="dot" id="dot-2"></div>
+        <div class="dot" id="dot-3"></div>
+      </div>
+
+      <div class="controls">
+        <button class="btn btn-outline" id="btn-start-cam">📷 카메라 시작</button>
+        <button class="btn btn-primary" id="btn-shoot" disabled>셔터 (3초 후)</button>
+        <button class="btn btn-outline" id="btn-reset">다시 찍기</button>
+      </div>
+
+      <!-- THEME -->
+      <div class="theme-section">
+        <div class="section-label">테마 선택</div>
+        <div class="theme-grid" id="theme-grid"></div>
+      </div>
+
+      <!-- STICKER -->
+      <div class="sticker-section">
+        <div class="section-label">스티커</div>
+        <div class="sticker-row" id="sticker-row"></div>
+      </div>
+    </div>
+
+    <!-- RIGHT: STRIP -->
+    <div class="strip-panel">
+      <div class="section-label">필름 스트립</div>
+
+      <div class="strip-container">
+        <div id="photo-strip">
+          <div class="strip-header" id="strip-title-text">✦ PHOTO STUDIO ✦</div>
+          <div class="strip-slot" id="slot-0"><div class="placeholder">1</div></div>
+          <div class="strip-slot" id="slot-1"><div class="placeholder">2</div></div>
+          <div class="strip-slot" id="slot-2"><div class="placeholder">3</div></div>
+          <div class="strip-slot" id="slot-3"><div class="placeholder">4</div></div>
+          <div class="strip-footer">
+            <div class="strip-deco">♥ ♥ ♥</div>
+            <div id="strip-date"></div>
+            <div id="strip-label-text"></div>
+          </div>
+        </div>
+
+        <!-- CUSTOMIZE -->
+        <div class="strip-customize">
+          <div class="label-input-wrap">
+            <input class="label-input" id="custom-label" placeholder="스트립 텍스트 입력 (예: with 친구)" maxlength="30">
+            <button class="btn btn-outline" onclick="applyLabel()" style="padding:10px 16px;border-radius:100px;">적용</button>
+          </div>
+
+          <div class="color-row">
+            <span class="color-label">스트립 색상</span>
+            <div class="color-dot active" style="background:#1a1209" data-color="#1a1209" onclick="setStripColor(this)"></div>
+            <div class="color-dot" style="background:#f5f0eb" data-color="#f5f0eb" onclick="setStripColor(this)"></div>
+            <div class="color-dot" style="background:#1a2436" data-color="#1a2436" onclick="setStripColor(this)"></div>
+            <div class="color-dot" style="background:#2d1a2e" data-color="#2d1a2e" onclick="setStripColor(this)"></div>
+            <div class="color-dot" style="background:#1a2e1e" data-color="#1a2e1e" onclick="setStripColor(this)"></div>
+            <div class="color-dot" style="background:#ff85a1" data-color="#ff85a1" onclick="setStripColor(this)"></div>
+            <div class="color-dot" style="background:#2a1f14" data-color="#2a1f14" onclick="setStripColor(this)"></div>
+          </div>
+
+          <div class="action-row">
+            <button class="btn btn-download" id="btn-download" disabled onclick="downloadStrip()">⬇ 저장하기</button>
+            <button class="btn btn-outline" onclick="resetAll()" style="padding:12px 18px;">🗑</button>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- hidden canvas for capture -->
+<canvas id="capture-canvas" style="display:none;"></canvas>
+
+<script>
+// ─── STATE ───────────────────────────────────────
+const state = {
+  stream: null,
+  shots: [],        // array of dataURL strings
+  currentShot: 0,
+  shooting: false,
+  theme: 'natural',
+  sticker: null,
+  stripColor: '#1a1209',
+  label: '',
+};
+
+// ─── THEMES ──────────────────────────────────────
+const THEMES = {
+  natural: {
+    name: '내추럴',
+    filter: 'contrast(1.05) saturate(0.9) brightness(1.05)',
+    colors: ['#e8ddd0','#c8b89a','#a08060'],
+    border: 'none',
+    vignette: false,
+  },
+  film: {
+    name: '필름',
+    filter: 'sepia(0.35) contrast(1.1) brightness(0.95) saturate(0.85)',
+    colors: ['#d4c4a0','#b8986a','#8a6840'],
+    border: 'none',
+    vignette: true,
+  },
+  bw: {
+    name: '흑백',
+    filter: 'grayscale(1) contrast(1.15) brightness(1.05)',
+    colors: ['#d0d0d0','#888888','#333333'],
+    border: 'none',
+    vignette: true,
+  },
+  vivid: {
+    name: '비비드',
+    filter: 'saturate(1.6) contrast(1.1) brightness(1.02)',
+    colors: ['#ffb3c6','#ff4d88','#cc0055'],
+    border: 'none',
+    vignette: false,
+  },
+  retro: {
+    name: '레트로',
+    filter: 'sepia(0.6) hue-rotate(-10deg) saturate(1.4) contrast(1.05)',
+    colors: ['#f5e0b0','#e8a040','#a05010'],
+    border: 'none',
+    vignette: true,
+  },
+  cool: {
+    name: '쿨톤',
+    filter: 'hue-rotate(190deg) saturate(0.85) brightness(1.1) contrast(1.05)',
+    colors: ['#b0c8e8','#6090c8','#2050a0'],
+    border: 'none',
+    vignette: false,
+  },
+  dreamy: {
+    name: '드리미',
+    filter: 'brightness(1.15) saturate(0.8) contrast(0.9) blur(0.3px)',
+    colors: ['#f0d0f0','#d080d0','#9040a0'],
+    border: 'none',
+    vignette: false,
+  },
+  cafe: {
+    name: '카페',
+    filter: 'sepia(0.2) saturate(1.1) contrast(1.08) brightness(1.03) hue-rotate(5deg)',
+    colors: ['#e8d8c0','#c09060','#7a4820'],
+    border: 'none',
+    vignette: false,
+  },
+};
+
+const STICKERS = ['🌸','💕','✨','🌙','🍀','🎀','💫','🌈','🦋','❤️','🌺','🍓'];
+
+// ─── DOM ─────────────────────────────────────────
+const video       = document.getElementById('video');
+const cameraWrap  = document.getElementById('camera-wrap');
+const countdownEl = document.getElementById('countdown-display');
+const flashEl     = document.getElementById('flash');
+const counterEl   = document.getElementById('shot-counter');
+const captureCanvas = document.getElementById('capture-canvas');
+const btnShoot    = document.getElementById('btn-shoot');
+const btnStartCam = document.getElementById('btn-start-cam');
+const btnDownload = document.getElementById('btn-download');
+const photoStrip  = document.getElementById('photo-strip');
+const cameraOverlay = document.getElementById('camera-overlay');
+const overlayCanvas = document.getElementById('overlay-canvas');
+const overlayCtx    = overlayCanvas.getContext('2d');
+
+// ─── INIT DATE ───────────────────────────────────
+function initDate() {
+  const now = new Date();
+  const s = now.getFullYear() + '.' +
+    String(now.getMonth()+1).padStart(2,'0') + '.' +
+    String(now.getDate()).padStart(2,'0');
+  document.getElementById('strip-date').textContent = s;
+}
+initDate();
+
+// ─── BUILD THEME GRID ────────────────────────────
+function buildThemeGrid() {
+  const grid = document.getElementById('theme-grid');
+  grid.innerHTML = '';
+  Object.entries(THEMES).forEach(([key, t]) => {
+    const card = document.createElement('div');
+    card.className = 'theme-card' + (key === state.theme ? ' active' : '');
+    card.innerHTML = `
+      <div class="theme-preview" style="background:#111;">
+        ${t.colors.map((c,i) => `<div class="theme-swatch" style="background:${c};${i===1?'flex:1.6':''}"></div>`).join('')}
+      </div>
+      <div class="theme-name">${t.name}</div>`;
+    card.onclick = () => selectTheme(key);
+    grid.appendChild(card);
+  });
+}
+
+function selectTheme(key) {
+  state.theme = key;
+  document.querySelectorAll('.theme-card').forEach(c => c.classList.remove('active'));
+  document.querySelectorAll('.theme-card')[Object.keys(THEMES).indexOf(key)].classList.add('active');
+  applyLiveFilter();
+  redrawStripImages();
+}
+
+function applyLiveFilter() {
+  const t = THEMES[state.theme];
+  video.style.filter = t.filter;
+}
+
+// ─── BUILD STICKER ROW ───────────────────────────
+function buildStickerRow() {
+  const row = document.getElementById('sticker-row');
+  row.innerHTML = '';
+  STICKERS.forEach(s => {
+    const btn = document.createElement('button');
+    btn.className = 'sticker-btn' + (s === state.sticker ? ' active' : '');
+    btn.textContent = s;
+    btn.onclick = () => selectSticker(s, btn);
+    row.appendChild(btn);
+  });
+}
+
+function selectSticker(s, btn) {
+  if (state.sticker === s) {
+    state.sticker = null;
+    document.querySelectorAll('.sticker-btn').forEach(b => b.classList.remove('active'));
+  } else {
+    state.sticker = s;
+    document.querySelectorAll('.sticker-btn').forEach(b => b.classList.remove('active'));
+    btn.classList.add('active');
+  }
+}
+
+// ─── CAMERA ──────────────────────────────────────
+btnStartCam.onclick = async () => {
+  try {
+    const stream = await navigator.mediaDevices.getUserMedia({
+      video: { facingMode: 'user', width: { ideal: 1280 }, height: { ideal: 960 } },
+      audio: false,
+    });
+    state.stream = stream;
+    video.srcObject = stream;
+    btnShoot.disabled = false;
+    btnStartCam.textContent = '📷 카메라 ON';
+    btnStartCam.style.color = 'var(--accent)';
+    btnStartCam.style.borderColor = 'var(--accent)';
+    applyLiveFilter();
+  } catch(e) {
+    alert('카메라 접근 권한이 필요합니다.\n브라우저 주소창의 🔒 아이콘을 클릭해 카메라 권한을 허용해주세요.');
+  }
+};
+
+// ─── SHOOT ───────────────────────────────────────
+btnShoot.onclick = () => {
+  if (state.shooting || state.currentShot >= 4) return;
+  startCountdown();
+};
+
+function startCountdown() {
+  state.shooting = true;
+  btnShoot.disabled = true;
+  let count = 3;
+  countdownEl.style.opacity = '1';
+  countdownEl.textContent = count;
+
+  const iv = setInterval(() => {
+    count--;
+    if (count > 0) {
+      countdownEl.textContent = count;
+    } else {
+      clearInterval(iv);
+      countdownEl.style.opacity = '0';
+      capturePhoto();
+    }
+  }, 1000);
+}
+
+function capturePhoto() {
+  // flash
+  flashEl.style.opacity = '1';
+  setTimeout(() => { flashEl.style.opacity = '0'; }, 120);
+
+  // capture
+  const w = video.videoWidth  || 640;
+  const h = video.videoHeight || 480;
+  captureCanvas.width  = w;
+  captureCanvas.height = h;
+  const ctx = captureCanvas.getContext('2d');
+
+  // mirror (selfie feel)
+  ctx.save();
+  ctx.scale(-1, 1);
+  ctx.drawImage(video, -w, 0, w, h);
+  ctx.restore();
+
+  // apply theme filter via canvas
+  applyCanvasFilter(ctx, w, h);
+
+  // add sticker if selected
+  if (state.sticker) {
+    const sz = Math.min(w, h) * 0.18;
+    ctx.font = `${sz}px serif`;
+    ctx.textAlign = 'right';
+    ctx.textBaseline = 'bottom';
+    ctx.fillText(state.sticker, w - 14, h - 14);
+  }
+
+  const dataURL = captureCanvas.toDataURL('image/jpeg', 0.92);
+  state.shots.push(dataURL);
+
+  // put in strip slot
+  const slot = document.getElementById(`slot-${state.currentShot}`);
+  slot.innerHTML = `<img src="${dataURL}" alt="photo ${state.currentShot+1}">`;
+
+  // update progress
+  const prevDot = document.getElementById(`dot-${state.currentShot}`);
+  prevDot.classList.remove('current');
+  prevDot.classList.add('filled');
+
+  state.currentShot++;
+  counterEl.textContent = `${state.currentShot} / 4`;
+
+  if (state.currentShot < 4) {
+    const nextDot = document.getElementById(`dot-${state.currentShot}`);
+    nextDot.classList.add('current');
+    // re-enable after brief pause
+    setTimeout(() => {
+      state.shooting = false;
+      btnShoot.disabled = false;
+    }, 1200);
+  } else {
+    state.shooting = false;
+    btnShoot.disabled = true;
+    btnShoot.textContent = '✓ 완성!';
+    btnDownload.disabled = false;
+    btnDownload.textContent = '⬇ 저장하기';
+    // completion pulse on strip
+    photoStrip.style.animation = 'pulse 0.4s ease';
+    setTimeout(() => { photoStrip.style.animation = ''; }, 400);
+  }
+}
+
+// ─── CANVAS FILTER ───────────────────────────────
+function applyCanvasFilter(ctx, w, h) {
+  const t = THEMES[state.theme];
+  if (!t) return;
+
+  // apply CSS filter string via OffscreenCanvas trick using ctx.filter
+  // Supported in all modern browsers
+  const imgData = ctx.getImageData(0, 0, w, h);
+  const d = imgData.data;
+
+  if (state.theme === 'bw') {
+    for (let i = 0; i < d.length; i += 4) {
+      const g = 0.299*d[i] + 0.587*d[i+1] + 0.114*d[i+2];
+      const boosted = Math.min(255, g * 1.15);
+      d[i] = d[i+1] = d[i+2] = boosted;
+    }
+  } else if (state.theme === 'film' || state.theme === 'retro') {
+    for (let i = 0; i < d.length; i += 4) {
+      const r = d[i], g = d[i+1], b = d[i+2];
+      d[i]   = Math.min(255, r * 1.1 + g * 0.04 + b * 0.04 + 10);
+      d[i+1] = Math.min(255, r * 0.04 + g * 1.0 + b * 0.04 + 5);
+      d[i+2] = Math.min(255, r * 0.04 + g * 0.04 + b * 0.82);
+    }
+  } else if (state.theme === 'vivid') {
+    for (let i = 0; i < d.length; i += 4) {
+      const avg = (d[i] + d[i+1] + d[i+2]) / 3;
+      d[i]   = Math.min(255, avg + (d[i]   - avg) * 1.6);
+      d[i+1] = Math.min(255, avg + (d[i+1] - avg) * 1.6);
+      d[i+2] = Math.min(255, avg + (d[i+2] - avg) * 1.6);
+    }
+  } else if (state.theme === 'cool') {
+    for (let i = 0; i < d.length; i += 4) {
+      d[i]   = Math.max(0, d[i]   - 8);
+      d[i+1] = Math.min(255, d[i+1] + 4);
+      d[i+2] = Math.min(255, d[i+2] + 20);
+    }
+  } else if (state.theme === 'dreamy') {
+    for (let i = 0; i < d.length; i += 4) {
+      d[i]   = Math.min(255, d[i]   * 0.9 + 28);
+      d[i+1] = Math.min(255, d[i+1] * 0.9 + 20);
+      d[i+2] = Math.min(255, d[i+2] * 0.9 + 30);
+    }
+  } else if (state.theme === 'cafe') {
+    for (let i = 0; i < d.length; i += 4) {
+      d[i]   = Math.min(255, d[i]   * 1.06 + 8);
+      d[i+1] = Math.min(255, d[i+1] * 1.0  + 4);
+      d[i+2] = Math.min(255, d[i+2] * 0.88);
+    }
+  }
+
+  // vignette
+  if (THEMES[state.theme].vignette) {
+    for (let y = 0; y < h; y++) {
+      for (let x = 0; x < w; x++) {
+        const dx = (x / w - 0.5) * 2;
+        const dy = (y / h - 0.5) * 2;
+        const dist = Math.sqrt(dx*dx + dy*dy);
+        const v = Math.max(0, 1 - dist * 0.55);
+        const idx = (y * w + x) * 4;
+        d[idx]   = d[idx]   * v;
+        d[idx+1] = d[idx+1] * v;
+        d[idx+2] = d[idx+2] * v;
+      }
+    }
+  }
+
+  ctx.putImageData(imgData, 0, 0);
+}
+
+// ─── REDRAW STRIP (when theme changes after shots) ──
+function redrawStripImages() {
+  // Theme change affects new photos; existing photos keep their filter
+  // (authentic photo booth behavior — each shot locks in the theme)
+}
+
+// ─── STRIP COLOR ─────────────────────────────────
+function setStripColor(el) {
+  document.querySelectorAll('.color-dot').forEach(d => d.classList.remove('active'));
+  el.classList.add('active');
+  const color = el.dataset.color;
+  state.stripColor = color;
+  photoStrip.style.background = color;
+
+  // adapt text color
+  const isDark = isColorDark(color);
+  const textColor = isDark ? 'rgba(255,255,255,0.25)' : 'rgba(0,0,0,0.3)';
+  const textBrightColor = isDark ? 'rgba(255,255,255,0.15)' : 'rgba(0,0,0,0.2)';
+  document.getElementById('strip-title-text').style.color = textColor;
+  document.getElementById('strip-date').style.color       = textBrightColor;
+  document.getElementById('strip-label-text').style.color = textColor;
+  document.querySelector('.strip-deco').style.color       = textBrightColor;
+}
+
+function isColorDark(hex) {
+  const r = parseInt(hex.slice(1,3),16);
+  const g = parseInt(hex.slice(3,5),16);
+  const b = parseInt(hex.slice(5,7),16);
+  return (0.299*r + 0.587*g + 0.114*b) < 128;
+}
+
+// ─── LABEL ───────────────────────────────────────
+function applyLabel() {
+  const val = document.getElementById('custom-label').value;
+  state.label = val;
+  document.getElementById('strip-label-text').textContent = val;
+}
+
+// ─── DOWNLOAD ────────────────────────────────────
+async function downloadStrip() {
+  if (state.shots.length < 4) {
+    alert('사진 4장을 모두 찍은 후 저장할 수 있습니다!');
+    return;
+  }
+
+  // render full strip to canvas
+  const STRIP_W = 640;
+  const PHOTO_H = 360;
+  const PAD     = 24;
+  const HEADER  = 70;
+  const FOOTER  = 90;
+  const GAP     = 10;
+
+  const totalH = HEADER + 4 * PHOTO_H + 3 * GAP + FOOTER + PAD * 2;
+
+  const canvas = document.createElement('canvas');
+  canvas.width  = STRIP_W;
+  canvas.height = totalH;
+  const ctx = canvas.getContext('2d');
+
+  // background
+  ctx.fillStyle = state.stripColor;
+  ctx.fillRect(0, 0, STRIP_W, totalH);
+
+  // header text
+  const isDark = isColorDark(state.stripColor);
+  const tc = isDark ? 'rgba(255,255,255,0.35)' : 'rgba(0,0,0,0.4)';
+  ctx.fillStyle = tc;
+  ctx.font = '500 18px "Gowun Batang", serif';
+  ctx.textAlign = 'center';
+  ctx.fillText('✦ PHOTO STUDIO ✦', STRIP_W / 2, PAD + 28);
+
+  // small subtitle
+  ctx.font = '300 12px "Gowun Batang", serif';
+  ctx.fillStyle = isDark ? 'rgba(255,255,255,0.2)' : 'rgba(0,0,0,0.25)';
+  ctx.fillText('네컷 스튜디오', STRIP_W / 2, PAD + 48);
+
+  // photos
+  const loadImg = (src) => new Promise(resolve => {
+    const img = new Image();
+    img.onload = () => resolve(img);
+    img.src = src;
+  });
+
+  for (let i = 0; i < 4; i++) {
+    const img = await loadImg(state.shots[i]);
+    const y = PAD + HEADER + i * (PHOTO_H + GAP);
+    ctx.drawImage(img, PAD, y, STRIP_W - PAD*2, PHOTO_H);
+  }
+
+  // footer
+  const footerY = PAD + HEADER + 4 * PHOTO_H + 3 * GAP + 14;
+  ctx.fillStyle = isDark ? 'rgba(255,255,255,0.18)' : 'rgba(0,0,0,0.2)';
+  ctx.font = '400 13px "Gowun Batang", serif';
+  ctx.textAlign = 'center';
+  ctx.fillText('♥ ♥ ♥', STRIP_W / 2, footerY + 14);
+
+  const now = new Date();
+  const dateStr = now.getFullYear() + '.' +
+    String(now.getMonth()+1).padStart(2,'0') + '.' +
+    String(now.getDate()).padStart(2,'0');
+  ctx.fillStyle = isDark ? 'rgba(255,255,255,0.22)' : 'rgba(0,0,0,0.28)';
+  ctx.font = '400 12px "Gowun Batang", serif';
+  ctx.fillText(dateStr, STRIP_W / 2, footerY + 34);
+
+  if (state.label) {
+    ctx.fillStyle = isDark ? 'rgba(255,255,255,0.3)' : 'rgba(0,0,0,0.35)';
+    ctx.font = '400 13px "Noto Sans KR", sans-serif';
+    ctx.fillText(state.label, STRIP_W / 2, footerY + 54);
+  }
+
+  // theme watermark
+  ctx.fillStyle = isDark ? 'rgba(255,255,255,0.1)' : 'rgba(0,0,0,0.12)';
+  ctx.font = '300 10px "Gowun Batang", serif';
+  ctx.fillText(`THEME: ${THEMES[state.theme].name.toUpperCase()}`, STRIP_W / 2, footerY + 70);
+
+  // trigger download
+  const link = document.createElement('a');
+  const fileName = `photobooth_${dateStr.replace(/\./g,'')}_${Date.now()}.jpg`;
+  link.download = fileName;
+  link.href = canvas.toDataURL('image/jpeg', 0.95);
+  link.click();
+}
+
+// ─── RESET ───────────────────────────────────────
+function resetAll() {
+  state.shots      = [];
+  state.currentShot = 0;
+  state.shooting   = false;
+
+  for (let i = 0; i < 4; i++) {
+    document.getElementById(`slot-${i}`).innerHTML =
+      `<div class="placeholder">${i+1}</div>`;
+    const dot = document.getElementById(`dot-${i}`);
+    dot.classList.remove('filled','current');
+  }
+  document.getElementById('dot-0').classList.add('current');
+
+  counterEl.textContent = '0 / 4';
+  btnShoot.disabled = !state.stream;
+  btnShoot.textContent = '셔터 (3초 후)';
+  btnDownload.disabled = true;
+}
+
+// ─── UPDATE PROGRESS DOTS ─────────────────────────
+// (handled inline in capturePhoto)
+
+// ─── INIT ────────────────────────────────────────
+buildThemeGrid();
+buildStickerRow();
+</script>
+</body>
+</html>
